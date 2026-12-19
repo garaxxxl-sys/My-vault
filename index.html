@@ -1,1 +1,216 @@
-ptivet
+
+<script>
+const CLIENT_ID = "472420670800-tuvpdmg7hh4kep6ed8doebsfnc83japd.apps." + "googleusercontent.com";
+const SCOPES = "https://www.googleapis." + "com/auth/drive.appdata";
+const DRIVE_API = "https://www.googleapis." + "com/drive/v3/files";
+const UPLOAD_API = "https://www.googleapis." + "com/upload/drive/v3/files";
+const VAULT_FILENAME = "my_encrypted_vault_v1.json";
+
+let tokenClient = null, accessToken = null, masterKey = null, vaultSalt = null, vaultFileId = null;
+let vaultData = { passwords: new Array(), files: new Array() };
+
+const gisScript = document.createElement("script");
+gisScript.src = "https://accounts.google." + "com/gsi/client";
+gisScript.async = true; gisScript.defer = true;
+gisScript.onload = () => {
+  tokenClient = google.accounts.oauth2.initTokenClient({
+    client_id: CLIENT_ID, scope: SCOPES,
+    callback: (resp) => {
+      if (resp.error) { document.getElementById("authError").innerText = "Ошибка Google: " + resp.error; return; }
+      accessToken = resp.access_token;
+      const st = document.getElementById("googleStatus");
+      st.innerText = "Google Диск: подключён ✅"; st.style.background = "#065f46";
+      document.getElementById("authError").innerText = "";
+    }
+  });
+  document.getElementById("googleStatus").innerText = "Google Диск: готов к подключению";
+};
+document.head.appendChild(gisScript);
+
+function connectGoogle() {
+  if (!tokenClient) { document.getElementById("authError").innerText = "Модуль Google загружается, подождите 2 сек..."; return; }
+  tokenClient.requestAccessToken({ prompt: "consent" });
+}
+
+async function deriveKey(password, saltBytes) {
+  const keyMaterial = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, new Array("deriveKey"));
+  return crypto.subtle.deriveKey({ name: "PBKDF2", salt: saltBytes, iterations: 150000, hash: "SHA-256" }, keyMaterial, { name: "AES-GCM", length: 256 }, false, new Array("encrypt", "decrypt"));
+}
+
+async function encryptBuffer(arrayBuffer, key) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const encrypted = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, arrayBuffer);
+  const combined = new Uint8Array(iv.length + encrypted.byteLength);
+  combined.set(iv, 0); combined.set(new Uint8Array(encrypted), iv.length);
+  return combined;
+}
+
+async function decryptBuffer(combinedBytes, key) {
+  return crypto.subtle.decrypt({ name: "AES-GCM", iv: combinedBytes.slice(0, 12) }, key, combinedBytes.slice(12));
+}
+
+function bufToBase64(buf) {
+  let binary = ""; const bytes = new Uint8Array(buf);
+  for (let i = 0; i < bytes.byteLength; i++) binary += String.fromCharCode(bytes.at(i));
+  return btoa(binary);
+}
+
+function base64ToBuf(b64) {
+  const binary = atob(b64); const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes.fill(binary.charCodeAt(i), i, i + 1);
+  return bytes;
+}
+
+async function findFile(name) {
+  const q = encodeURIComponent("name='" + name + "' and 'appDataFolder' in parents and trashed=false");
+  const res = await fetch(DRIVE_API + "?spaces=appDataFolder&q=" + q + "&fields=files(id,name)", { headers: { Authorization: "Bearer " + accessToken } });
+  const data = await res.json();
+  if (data.error) throw new Error(data.error.message);
+  return data.files && data.files.length > 0 ? data.files.at(0).id : null;
+}
+
+async function downloadDriveFile(fileId) {
+  const res = await fetch(DRIVE_API + "/" + fileId + "?alt=media", { headers: { Authorization: "Bearer " + accessToken } });
+  return res.arrayBuffer();
+}
+
+async function uploadDriveFile(name, blob, existingFileId = null) {
+  const metadata = { name: name };
+  if (!existingFileId) metadata.parents = new Array("appDataFolder");
+  const form = new FormData();
+  form.append("metadata", new Blob(new Array(JSON.stringify(metadata)), { type: "application/json" }));
+  form.append("file", blob);
+  const url = existingFileId ? UPLOAD_API + "/" + existingFileId + "?uploadType=multipart" : UPLOAD_API + "?uploadType=multipart";
+  const res = await fetch(url, { method: existingFileId ? "PATCH" : "POST", headers: { Authorization: "Bearer " + accessToken }, body: form });
+  const data = await res.json();
+  if (data.error) throw new Error(data.error.message);
+  return data;
+}
+
+async function unlockVault() {
+  const pass = document.getElementById("masterPass").value;
+  const errEl = document.getElementById("authError"); errEl.innerText = "";
+  if (!accessToken) { errEl.innerText = "Сначала нажмите кнопку 1 и подключите Google Диск."; return; }
+  if (pass.length < 6) { errEl.innerText = "Мастер-пароль должен быть не короче 6 символов."; return; }
+  try {
+    errEl.innerText = "Синхронизация с Google Диском...";
+    vaultFileId = await findFile(VAULT_FILENAME);
+    if (vaultFileId) {
+      const envelope = JSON.parse(new TextDecoder().decode(await downloadDriveFile(vaultFileId)));
+      vaultSalt = base64ToBuf(envelope.salt);
+      masterKey = await deriveKey(pass, vaultSalt);
+      vaultData = JSON.parse(new TextDecoder().decode(await decryptBuffer(base64ToBuf(envelope.payload), masterKey)));
+    } else {
+      vaultSalt = crypto.getRandomValues(new Uint8Array(16));
+      masterKey = await deriveKey(pass, vaultSalt);
+      vaultData = { passwords: new Array(), files: new Array() };
+      await syncToDrive();
+    }
+    document.getElementById("authScreen").classList.add("hidden");
+    document.getElementById("vaultScreen").classList.remove("hidden");
+    errEl.innerText = ""; renderAll();
+  } catch (e) { errEl.innerText = "Ошибка: неверный пароль или сбой (" + e.message + ")"; }
+}
+
+async function syncToDrive() {
+  const st = document.getElementById("syncStatus"); st.innerText = "⏳ Сохранение в облако...";
+  try {
+    const encryptedBytes = await encryptBuffer(new TextEncoder().encode(JSON.stringify(vaultData)), masterKey);
+    const envelope = JSON.stringify({ salt: bufToBase64(vaultSalt), payload: bufToBase64(encryptedBytes) });
+    const res = await uploadDriveFile(VAULT_FILENAME, new Blob(new Array(envelope), { type: "application/json" }), vaultFileId);
+    if (res.id) vaultFileId = res.id;
+    st.innerText = "✅ Синхронизировано (" + new Date().toLocaleTimeString() + ")";
+  } catch (e) { st.innerText = "❌ Ошибка: " + e.message; throw e; }
+}
+function lockVault() {
+  masterKey = null; vaultData = { passwords: new Array(), files: new Array() };
+  document.getElementById("masterPass").value = "";
+  document.getElementById("vaultScreen").classList.add("hidden");
+  document.getElementById("authScreen").classList.remove("hidden");
+}
+
+function genPass() {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%^&*_-";
+  const arr = crypto.getRandomValues(new Uint32Array(16));
+  let res = ""; for (let i = 0; i < 16; i++) res += chars.charAt(arr.at(i) % chars.length);
+  document.getElementById("pSecret").value = res;
+}
+
+async function addPassword() {
+  const title = document.getElementById("pTitle").value.trim(), login = document.getElementById("pLogin").value.trim(), secret = document.getElementById("pSecret").value.trim();
+  if (!title || !secret) return alert("Заполните название и пароль");
+  vaultData.passwords.unshift({ id: Date.now(), title: title, login: login, secret: secret });
+  document.getElementById("pTitle").value = ""; document.getElementById("pLogin").value = ""; document.getElementById("pSecret").value = "";
+  renderAll(); await syncToDrive();
+}
+
+async function deletePassword(id) {
+  if (!confirm("Удалить запись?")) return;
+  vaultData.passwords = vaultData.passwords.filter(p => p.id !== id);
+  renderAll(); await syncToDrive();
+}
+
+function copyPassField(idx, field) {
+  const item = vaultData.passwords.at(idx);
+  if (item) { navigator.clipboard.writeText(field === "login" ? item.login : item.secret); alert("Скопировано"); }
+}
+
+async function uploadEncryptedFile() {
+  const input = document.getElementById("fileInput");
+  if (!input.files.length) return alert("Выберите файл");
+  const file = input.files.item(0);
+  const st = document.getElementById("syncStatus"); st.innerText = "⏳ Шифрование и загрузка...";
+  try {
+    const encryptedBytes = await encryptBuffer(await file.arrayBuffer(), masterKey);
+    const uploaded = await uploadDriveFile("enc_" + Date.now() + ".bin", new Blob(new Array(encryptedBytes)));
+    vaultData.files.unshift({ id: Date.now(), driveId: uploaded.id, name: file.name, size: (file.size / 1024).toFixed(1) + " КБ", type: file.type || "application/octet-stream" });
+    input.value = ""; renderAll(); await syncToDrive();
+  } catch (e) { st.innerText = "❌ Ошибка загрузки: " + e.message; }
+}
+
+async function downloadDecryptedFile(idx) {
+  const fileMeta = vaultData.files.at(idx);
+  const st = document.getElementById("syncStatus"); st.innerText = "⏳ Скачивание и расшифровка...";
+  try {
+    const decBuf = await decryptBuffer(new Uint8Array(await downloadDriveFile(fileMeta.driveId)), masterKey);
+    const url = URL.createObjectURL(new Blob(new Array(decBuf), { type: fileMeta.type }));
+    const a = document.createElement("a"); a.href = url; a.download = fileMeta.name; a.click(); URL.revokeObjectURL(url);
+    st.innerText = "✅ Файл расшифрован";
+  } catch (e) { st.innerText = "❌ Ошибка расшифровки: " + e.message; }
+}
+
+async function deleteFile(id, driveId) {
+  if (!confirm("Удалить файл?")) return;
+  try { await fetch(DRIVE_API + "/" + driveId, { method: "DELETE", headers: { Authorization: "Bearer " + accessToken } }); } catch (e) {}
+  vaultData.files = vaultData.files.filter(f => f.id !== id);
+  renderAll(); await syncToDrive();
+}
+
+function switchTab(tab) {
+  document.getElementById("passTab").classList.toggle("hidden", tab !== "pass");
+  document.getElementById("filesTab").classList.toggle("hidden", tab !== "files");
+  document.getElementById("tabPassBtn").className = tab === "pass" ? "" : "sec";
+  document.getElementById("tabFilesBtn").className = tab === "files" ? "" : "sec";
+}
+
+function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+
+function renderAll() {
+  const pList = document.getElementById("passList");
+  pList.innerHTML = vaultData.passwords.length ? vaultData.passwords.map((p, i) =>
+    '<div class="item"><div class="item-head"><span>' + esc(p.title) + '</span><button class="danger" onclick="deletePassword(' + p.id + ')">Удалить</button></div>' +
+    '<div class="muted">Логин: ' + esc(p.login || "-") + '</div><div class="row" style="margin-top:8px;">' +
+    '<button class="sec" style="margin:0;padding:8px;" onclick="copyPassField(' + i + ',\'login\')">Копировать логин</button>' +
+    '<button style="margin:0;padding:8px;" onclick="copyPassField(' + i + ',\'secret\')">Копировать пароль</button></div></div>'
+  ).join("") : '<p class="muted">Пока нет сохранённых паролей.</p>';
+
+  const fList = document.getElementById("fileList");
+  fList.innerHTML = vaultData.files.length ? vaultData.files.map((f, i) =>
+    '<div class="item"><div class="item-head"><span>📄 ' + esc(f.name) + '</span><button class="danger" onclick="deleteFile(' + f.id + ',\'' + f.driveId + '\')">Удалить</button></div>' +
+    '<div class="muted">Размер: ' + esc(f.size) + '</div><button style="margin-top:8px;padding:8px;" onclick="downloadDecryptedFile(' + i + ')">Скачать и расшифровать</button></div>'
+  ).join("") : '<p class="muted">Пока нет загруженных файлов.</p>';
+}
+</script>
+</body>
+</html>
+
