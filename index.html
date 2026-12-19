@@ -1,3 +1,84 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Мой Сейф</title>
+  <style>
+    :root { --bg: #0f172a; --card: #1e293b; --text: #f8fafc; --muted: #94a3b8; --accent: #3b82f6; --danger: #ef4444; --ok: #10b981; }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 16px; max-width: 600px; margin: 0 auto; }
+    h1, h2, h3 { margin-top: 0; }
+    .card { background: var(--card); border-radius: 14px; padding: 16px; margin-bottom: 16px; box-shadow: 0 4px 12px rgba(0,0,0,0.3); }
+    input, button { width: 100%; padding: 12px; border-radius: 10px; border: 1px solid #334155; background: #0f172a; color: var(--text); font-size: 16px; margin-bottom: 10px; }
+    button { background: var(--accent); border: none; font-weight: 600; cursor: pointer; }
+    button:active { opacity: 0.85; }
+    button.sec { background: #334155; }
+    button.ok { background: var(--ok); }
+    button.danger { background: var(--danger); width: auto; padding: 6px 10px; font-size: 13px; margin: 0; }
+    .row { display: flex; gap: 8px; align-items: center; }
+    .item { background: #0f172a; padding: 12px; border-radius: 10px; margin-bottom: 10px; border: 1px solid #334155; }
+    .item-head { display: flex; justify-content: space-between; align-items: center; font-weight: 600; margin-bottom: 6px; }
+    .muted { color: var(--muted); font-size: 13px; word-break: break-all; }
+    .hidden { display: none; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 14px; }
+    .tabs button { margin: 0; }
+    .badge { font-size: 12px; padding: 4px 8px; border-radius: 6px; background: #334155; display: inline-block; margin-bottom: 10px; }
+  </style>
+</head>
+<body>
+  <div id="authScreen" class="card">
+    <h2>🔐 Мой Сейф</h2>
+    <p class="muted">1. Войдите в Google для синхронизации.<br>2. Введите мастер-пароль (при первом входе придумайте новый).</p>
+    <button id="googleBtn" onclick="connectGoogle()">1. Подключить Google Диск</button>
+    <div id="googleStatus" class="badge">Google Диск: загружается...</div>
+    <input type="password" id="masterPass" placeholder="Мастер-пароль (минимум 6 символов)" />
+    <button class="ok" onclick="unlockVault()">2. Открыть сейф</button>
+    <div id="authError" style="color: var(--danger); font-size: 14px; margin-top: 8px;"></div>
+  </div>
+
+  <div id="vaultScreen" class="hidden">
+    <div class="row" style="justify-content: space-between; margin-bottom: 12px;">
+      <h3 style="margin:0;">🔐 Сейф открыт</h3>
+      <div class="row">
+        <button class="ok" style="width:auto; padding:8px 12px; margin:0;" onclick="syncToDrive()">☁️ Сохранить</button>
+        <button class="sec" style="width:auto; padding:8px 12px; margin:0;" onclick="lockVault()">Выйти</button>
+      </div>
+    </div>
+    <div id="syncStatus" class="badge">Готово к работе</div>
+
+    <div class="tabs">
+      <button id="tabPassBtn" onclick="switchTab('pass')">🔑 Пароли</button>
+      <button id="tabFilesBtn" class="sec" onclick="switchTab('files')">📁 Файлы</button>
+    </div>
+
+    <div id="passTab">
+      <div class="card">
+        <h3>Добавить запись</h3>
+        <input type="text" id="pTitle" placeholder="Сервис (например: Госуслуги, Почта)" />
+        <input type="text" id="pLogin" placeholder="Логин / Email / Телефон" />
+        <div class="row">
+          <input type="text" id="pSecret" placeholder="Пароль или заметка" style="margin:0;" />
+          <button class="sec" style="width:auto; margin:0; white-space:nowrap;" onclick="genPass()">🎲 Создать</button>
+        </div>
+        <button style="margin-top:10px;" onclick="addPassword()">Добавить пароль</button>
+      </div>
+      <div id="passList"></div>
+    </div>
+
+    <div id="filesTab" class="hidden">
+      <div class="card">
+        <h3>Загрузить файл в сейф</h3>
+        <p class="muted">Файл будет зашифрован на телефоне перед отправкой в Google Диск.</p>
+        <input type="file" id="fileInput" />
+        <button onclick="uploadEncryptedFile()">Зашифровать и загрузить</button>
+      </div>
+      <div id="fileList"></div>
+    </div>
+  </div>
 
 <script>
 const CLIENT_ID = "472420670800-tuvpdmg7hh4kep6ed8doebsfnc83japd.apps." + "googleusercontent.com";
