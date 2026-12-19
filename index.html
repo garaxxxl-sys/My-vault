@@ -3,293 +3,456 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="theme-color" content="#0f172a" />
+  <meta name="theme-color" content="#0b1120" />
   <meta name="mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>Мой Сейф</title>
+  <title>SafeVault Cloud</title>
   <style>
-    :root { --bg: #0f172a; --card: #1e293b; --text: #f8fafc; --muted: #94a3b8; --accent: #3b82f6; --danger: #ef4444; --ok: #10b981; }
+    :root { --bg: #0b1120; --card: #151f32; --input: #0f172a; --text: #f1f5f9; --muted: #94a3b8; --accent: #3b82f6; --ok: #10b981; --danger: #ef4444; --border: #26334d; }
     * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-    body { margin: 0; background: var(--bg); color: var(--text); padding: 16px; max-width: 600px; margin: 0 auto; }
-    h1, h2, h3 { margin-top: 0; }
-    .card { background: var(--card); border-radius: 14px; padding: 16px; margin-bottom: 16px; box-shadow: 0 4px 12px rgba(0,0,0,0.3); }
-    input, button { width: 100%; padding: 12px; border-radius: 10px; border: 1px solid #334155; background: #0f172a; color: var(--text); font-size: 16px; margin-bottom: 10px; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 14px; max-width: 600px; margin: 0 auto; }
+    h2, h3 { margin: 0 0 10px 0; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 16px; margin-bottom: 14px; }
+    input, select, textarea, button { width: 100%; padding: 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--input); color: var(--text); font-size: 15px; margin-bottom: 10px; }
     button { background: var(--accent); border: none; font-weight: 600; cursor: pointer; }
     button:active { opacity: 0.85; }
-    button.sec { background: #334155; }
+    button.sec { background: #1e293b; border: 1px solid var(--border); }
     button.ok { background: var(--ok); }
-    button.danger { background: var(--danger); width: auto; padding: 6px 10px; font-size: 13px; margin: 0; }
+    button.danger { background: var(--danger); width: auto; padding: 6px 10px; font-size: 12px; margin: 0; }
     .row { display: flex; gap: 8px; align-items: center; }
-    .item { background: #0f172a; padding: 12px; border-radius: 10px; margin-bottom: 10px; border: 1px solid #334155; }
-    .item-head { display: flex; justify-content: space-between; align-items: center; font-weight: 600; margin-bottom: 6px; }
-    .muted { color: var(--muted); font-size: 13px; word-break: break-all; }
-    .hidden { display: none; }
-    .tabs { display: flex; gap: 8px; margin-bottom: 14px; }
-    .tabs button { margin: 0; }
-    .badge { font-size: 12px; padding: 4px 8px; border-radius: 6px; background: #334155; display: inline-block; margin-bottom: 10px; }
+    .hidden { display: none !important; }
+    .muted { color: var(--muted); font-size: 13px; word-break: break-word; }
+    .badge { font-size: 12px; padding: 4px 10px; border-radius: 20px; background: #1e293b; border: 1px solid var(--border); display: inline-block; margin-bottom: 10px; }
+    .chips { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 10px; }
+    .chip { width: auto; white-space: nowrap; padding: 8px 14px; border-radius: 20px; font-size: 13px; margin: 0; background: #1e293b; border: 1px solid var(--border); }
+    .chip.active { background: var(--accent); border-color: var(--accent); }
+    .item { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 14px; margin-bottom: 10px; }
+    .item-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+    .field-row { display: flex; justify-content: space-between; align-items: center; background: var(--input); padding: 8px 10px; border-radius: 8px; margin-top: 6px; font-size: 14px; }
+    .mini-btn { width: auto; padding: 5px 9px; font-size: 12px; margin: 0 0 0 6px; border-radius: 8px; }
   </style>
 </head>
 <body>
-  <div id="authScreen" class="card">
-    <h2>🔐 Мой Сейф</h2>
-    <p class="muted">1. Войдите в Google для синхронизации.<br>2. Введите мастер-пароль (при первом входе придумайте новый).</p>
-    <button id="googleBtn" onclick="connectGoogle()">1. Подключить Google Диск</button>
-    <div id="googleStatus" class="badge">Google Диск: загружается...</div>
-    <input type="password" id="masterPass" placeholder="Мастер-пароль (минимум 6 символов)" />
-    <button class="ok" onclick="unlockVault()">2. Открыть сейф</button>
-    <div id="authError" style="color: var(--danger); font-size: 14px; margin-top: 8px;"></div>
+
+  <div id="pinScreen" class="card hidden">
+    <h2>🔒 Введите PIN-код</h2>
+    <p class="muted">Быстрый вход в локальный сейф</p>
+    <input type="tel" id="pinInput" maxlength="4" inputmode="numeric" placeholder="••••" style="text-align:center; font-size:24px; letter-spacing:10px;" oninput="checkPinAuto()" />
+    <button class="ok" onclick="submitPin()">Разблокировать</button>
+    <button class="sec" onclick="switchToMasterLogin()">Войти по мастер-паролю</button>
+    <div id="pinError" style="color:var(--danger); font-size:13px; margin-top:6px;"></div>
+  </div>
+
+  <div id="masterScreen" class="card">
+    <h2>🔐 SafeVault Cloud</h2>
+    <p class="muted">Локальная база в телефоне + Google Диск. При первом входе придумайте мастер-пароль и 4-значный PIN.</p>
+    <input type="password" id="masterPass" placeholder="Мастер-пароль (от 6 символов)" />
+    <input type="tel" id="newPin" maxlength="4" inputmode="numeric" placeholder="Придумайте 4-значный PIN" />
+    <button class="ok" onclick="unlockWithMaster()">Открыть сейф</button>
+    <div id="authError" style="color:var(--danger); font-size:13px; margin-top:6px;"></div>
   </div>
 
   <div id="vaultScreen" class="hidden">
-    <div class="row" style="justify-content: space-between; margin-bottom: 12px;">
-      <h3 style="margin:0;">🔐 Сейф открыт</h3>
+    <div class="row" style="justify-content:space-between; margin-bottom:10px;">
+      <h3 style="margin:0;">🔐 SafeVault</h3>
       <div class="row">
-        <button class="ok" style="width:auto; padding:8px 12px; margin:0;" onclick="syncToDrive()">☁️ Сохранить</button>
-        <button class="sec" style="width:auto; padding:8px 12px; margin:0;" onclick="lockVault()">Выйти</button>
+        <button class="ok mini-btn" style="padding:8px 12px; font-size:13px;" onclick="syncWithGoogle()">☁️ Синхр.</button>
+        <button class="sec mini-btn" style="padding:8px 12px; font-size:13px;" onclick="lockApp()">🔒 Блок</button>
       </div>
     </div>
-    <div id="syncStatus" class="badge">Готово к работе</div>
+    <div id="statusBadge" class="badge">🛡️ Локальная база активна</div>
 
-    <div class="tabs">
-      <button id="tabPassBtn" onclick="switchTab('pass')">🔑 Пароли</button>
-      <button id="tabFilesBtn" class="sec" onclick="switchTab('files')">📁 Файлы</button>
+    <input type="search" id="searchInput" placeholder="🔍 Поиск по названиям, логинам, картам..." oninput="renderItems()" />
+
+    <div class="chips">
+      <button class="chip active" onclick="setFilter('all', this)">Все</button>
+      <button class="chip" onclick="setFilter('pass', this)">🔑 Пароли</button>
+      <button class="chip" onclick="setFilter('card', this)">💳 Карты</button>
+      <button class="chip" onclick="setFilter('doc', this)">🪪 Документы</button>
+      <button class="chip" onclick="setFilter('note', this)">📝 Заметки</button>
+      <button class="chip" onclick="setFilter('files', this)">📁 Файлы</button>
     </div>
 
-    <div id="passTab">
-      <div class="card">
-        <h3>Добавить запись</h3>
-        <input type="text" id="pTitle" placeholder="Сервис (например: Госуслуги, Почта)" />
-        <input type="text" id="pLogin" placeholder="Логин / Email / Телефон" />
-        <div class="row">
-          <input type="text" id="pSecret" placeholder="Пароль или заметка" style="margin:0;" />
-          <button class="sec" style="width:auto; margin:0; white-space:nowrap;" onclick="genPass()">🎲 Создать</button>
-        </div>
-        <button style="margin-top:10px;" onclick="addPassword()">Добавить пароль</button>
+    <button onclick="toggleAddForm()" id="showAddBtn">+ Добавить запись или файл</button>
+
+    <div id="addFormCard" class="card hidden">
+      <h3>Новая запись</h3>
+      <select id="tplType" onchange="updateFormFields()">
+        <option value="pass">🔑 Веб-сайт / Пароль</option>
+        <option value="card">💳 Банковская карта</option>
+        <option value="doc">🪪 Документ (Паспорт / СНИЛС / ИНН)</option>
+        <option value="note">📝 Криптокошелёк / Заметка</option>
+        <option value="file">📁 Прикрепить скан / любой файл</option>
+      </select>
+      <input type="text" id="fTitle" placeholder="Название (например: Сбербанк, Паспорт РФ)" />
+      <div id="dynamicFields"></div>
+      <div class="row">
+        <button class="ok" onclick="saveEntry()">Сохранить</button>
+        <button class="sec" onclick="toggleAddForm()">Отмена</button>
       </div>
-      <div id="passList"></div>
     </div>
 
-    <div id="filesTab" class="hidden">
-      <div class="card">
-        <h3>Загрузить файл в сейф</h3>
-        <p class="muted">Файл будет зашифрован на телефоне перед отправкой в Google Диск.</p>
-        <input type="file" id="fileInput" />
-        <button onclick="uploadEncryptedFile()">Зашифровать и загрузить</button>
-      </div>
-      <div id="fileList"></div>
-    </div>
+    <div id="itemsContainer"></div>
   </div>
-
 <script>
 const CLIENT_ID = "472420670800-tuvpdmg7hh4kep6ed8doebsfnc83japd.apps." + "googleusercontent.com";
 const SCOPES = "https://www.googleapis." + "com/auth/drive.appdata";
 const DRIVE_API = "https://www.googleapis." + "com/drive/v3/files";
 const UPLOAD_API = "https://www.googleapis." + "com/upload/drive/v3/files";
-const VAULT_FILENAME = "my_encrypted_vault_v1.json";
+const VAULT_FILENAME = "safeincloud_vault_v2.json";
+const DB_NAME = "SafeVaultLocalDB";
+const STORE = "kv";
 
-let tokenClient = null, accessToken = null, masterKey = null, vaultSalt = null, vaultFileId = null;
-let vaultData = { passwords: new Array(), files: new Array() };
+let tokenClient = null, accessToken = null;
+let rawMasterPass = null, masterKey = null, vaultSalt = null, vaultFileId = null;
+let vaultData = { items: new Array(), files: new Array(), updatedAt: 0 };
+let currentFilter = "all";
+let revealedIds = {};
 
-const gisScript = document.createElement("script");
-gisScript.src = "https://accounts.google." + "com/gsi/client";
-gisScript.async = true; gisScript.defer = true;
-gisScript.onload = () => {
+const gis = document.createElement("script");
+gis.src = "https://accounts.google." + "com/gsi/client";
+gis.async = true; gis.defer = true;
+gis.onload = () => {
   tokenClient = google.accounts.oauth2.initTokenClient({
     client_id: CLIENT_ID, scope: SCOPES,
-    callback: (resp) => {
-      if (resp.error) { document.getElementById("authError").innerText = "Ошибка Google: " + resp.error; return; }
+    callback: async (resp) => {
+      if (resp.error) { setStatus("❌ Ошибка Google: " + resp.error); return; }
       accessToken = resp.access_token;
-      const st = document.getElementById("googleStatus");
-      st.innerText = "Google Диск: подключён ✅"; st.style.background = "#065f46";
-      document.getElementById("authError").innerText = "";
+      await runCloudSync();
     }
   });
-  document.getElementById("googleStatus").innerText = "Google Диск: готов к подключению";
 };
-document.head.appendChild(gisScript);
+document.head.appendChild(gis);
 
-function connectGoogle() {
-  if (!tokenClient) { document.getElementById("authError").innerText = "Модуль Google загружается, подождите 2 сек..."; return; }
-  tokenClient.requestAccessToken({ prompt: "consent" });
+function openDB() {
+  return new Promise((res, rej) => {
+    const r = indexedDB.open(DB_NAME, 1);
+    r.onupgradeneeded = () => r.result.createObjectStore(STORE);
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  });
+}
+async function dbGet(k) {
+  const db = await openDB();
+  return new Promise(res => { const req = db.transaction(STORE, "readonly").objectStore(STORE).get(k); req.onsuccess = () => res(req.result); });
+}
+async function dbSet(k, v) {
+  const db = await openDB();
+  return new Promise(res => { const tx = db.transaction(STORE, "readwrite"); tx.objectStore(STORE).put(v, k); tx.oncomplete = () => res(); });
+}
+async function dbDel(k) {
+  const db = await openDB();
+  return new Promise(res => { const tx = db.transaction(STORE, "readwrite"); tx.objectStore(STORE).delete(k); tx.oncomplete = () => res(); });
 }
 
-async function deriveKey(password, saltBytes) {
-  const keyMaterial = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, new Array("deriveKey"));
-  return crypto.subtle.deriveKey({ name: "PBKDF2", salt: saltBytes, iterations: 150000, hash: "SHA-256" }, keyMaterial, { name: "AES-GCM", length: 256 }, false, new Array("encrypt", "decrypt"));
+async function deriveKey(pass, salt, iters = 150000) {
+  const km = await crypto.subtle.importKey("raw", new TextEncoder().encode(pass), "PBKDF2", false, new Array("deriveKey"));
+  return crypto.subtle.deriveKey({ name: "PBKDF2", salt: salt, iterations: iters, hash: "SHA-256" }, km, { name: "AES-GCM", length: 256 }, false, new Array("encrypt", "decrypt"));
 }
-
-async function encryptBuffer(arrayBuffer, key) {
+async function encBuf(buf, key) {
   const iv = crypto.getRandomValues(new Uint8Array(12));
-  const encrypted = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, arrayBuffer);
-  const combined = new Uint8Array(iv.length + encrypted.byteLength);
-  combined.set(iv, 0); combined.set(new Uint8Array(encrypted), iv.length);
-  return combined;
+  const c = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, buf);
+  const out = new Uint8Array(12 + c.byteLength); out.set(iv, 0); out.set(new Uint8Array(c), 12); return out;
+}
+async function decBuf(bytes, key) {
+  return crypto.subtle.decrypt({ name: "AES-GCM", iv: bytes.slice(0, 12) }, key, bytes.slice(12));
+}
+function toB64(buf) {
+  let s = ""; const b = new Uint8Array(buf);
+  for (let i = 0; i < b.byteLength; i++) s += String.fromCharCode(b.at(i)); return btoa(s);
+}
+function fromB64(b64) {
+  const s = atob(b64); const b = new Uint8Array(s.length);
+  for (let i = 0; i < s.length; i++) b.fill(s.charCodeAt(i), i, i + 1); return b;
 }
 
-async function decryptBuffer(combinedBytes, key) {
-  return crypto.subtle.decrypt({ name: "AES-GCM", iv: combinedBytes.slice(0, 12) }, key, combinedBytes.slice(12));
+window.addEventListener("DOMContentLoaded", async () => {
+  updateFormFields();
+  const pinData = await dbGet("pin_lock");
+  if (pinData) {
+    document.getElementById("masterScreen").classList.add("hidden");
+    document.getElementById("pinScreen").classList.remove("hidden");
+    document.getElementById("pinInput").focus();
+  }
+});
+
+function switchToMasterLogin() {
+  document.getElementById("pinScreen").classList.add("hidden");
+  document.getElementById("masterScreen").classList.remove("hidden");
+}
+function checkPinAuto() { if (document.getElementById("pinInput").value.length === 4) submitPin(); }
+
+async function submitPin() {
+  const pin = document.getElementById("pinInput").value.trim();
+  const err = document.getElementById("pinError"); err.innerText = "";
+  const pinData = await dbGet("pin_lock");
+  if (!pinData) return switchToMasterLogin();
+  try {
+    const pinKey = await deriveKey(pin, pinData.salt, 50000);
+    rawMasterPass = new TextDecoder().decode(await decBuf(pinData.encPass, pinKey));
+    await dbSet("pin_fails", 0);
+    await openLocalDatabase(rawMasterPass, null);
+  } catch (e) {
+    const fails = ((await dbGet("pin_fails")) || 0) + 1;
+    await dbSet("pin_fails", fails);
+    document.getElementById("pinInput").value = "";
+    if (fails >= 5) {
+      await dbDel("pin_lock"); await dbDel("pin_fails"); switchToMasterLogin();
+      document.getElementById("authError").innerText = "5 неверных PIN-кодов. Введите мастер-пароль.";
+    } else err.innerText = "Неверный PIN-код (попытка " + fails + " из 5)";
+  }
 }
 
-function bufToBase64(buf) {
-  let binary = ""; const bytes = new Uint8Array(buf);
-  for (let i = 0; i < bytes.byteLength; i++) binary += String.fromCharCode(bytes.at(i));
-  return btoa(binary);
-}
-
-function base64ToBuf(b64) {
-  const binary = atob(b64); const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) bytes.fill(binary.charCodeAt(i), i, i + 1);
-  return bytes;
-}
-
-async function findFile(name) {
-  const q = encodeURIComponent("name='" + name + "' and 'appDataFolder' in parents and trashed=false");
-  const res = await fetch(DRIVE_API + "?spaces=appDataFolder&q=" + q + "&fields=files(id,name)", { headers: { Authorization: "Bearer " + accessToken } });
-  const data = await res.json();
-  if (data.error) throw new Error(data.error.message);
-  return data.files && data.files.length > 0 ? data.files.at(0).id : null;
-}
-
-async function downloadDriveFile(fileId) {
-  const res = await fetch(DRIVE_API + "/" + fileId + "?alt=media", { headers: { Authorization: "Bearer " + accessToken } });
-  return res.arrayBuffer();
-}
-
-async function uploadDriveFile(name, blob, existingFileId = null) {
-  const metadata = { name: name };
-  if (!existingFileId) metadata.parents = new Array("appDataFolder");
-  const form = new FormData();
-  form.append("metadata", new Blob(new Array(JSON.stringify(metadata)), { type: "application/json" }));
-  form.append("file", blob);
-  const url = existingFileId ? UPLOAD_API + "/" + existingFileId + "?uploadType=multipart" : UPLOAD_API + "?uploadType=multipart";
-  const res = await fetch(url, { method: existingFileId ? "PATCH" : "POST", headers: { Authorization: "Bearer " + accessToken }, body: form });
-  const data = await res.json();
-  if (data.error) throw new Error(data.error.message);
-  return data;
-}
-
-async function unlockVault() {
+async function unlockWithMaster() {
   const pass = document.getElementById("masterPass").value;
-  const errEl = document.getElementById("authError"); errEl.innerText = "";
-  if (!accessToken) { errEl.innerText = "Сначала нажмите кнопку 1 и подключите Google Диск."; return; }
-  if (pass.length < 6) { errEl.innerText = "Мастер-пароль должен быть не короче 6 символов."; return; }
-  try {
-    errEl.innerText = "Синхронизация с Google Диском...";
-    vaultFileId = await findFile(VAULT_FILENAME);
-    if (vaultFileId) {
-      const envelope = JSON.parse(new TextDecoder().decode(await downloadDriveFile(vaultFileId)));
-      vaultSalt = base64ToBuf(envelope.salt);
-      masterKey = await deriveKey(pass, vaultSalt);
-      vaultData = JSON.parse(new TextDecoder().decode(await decryptBuffer(base64ToBuf(envelope.payload), masterKey)));
-    } else {
-      vaultSalt = crypto.getRandomValues(new Uint8Array(16));
-      masterKey = await deriveKey(pass, vaultSalt);
-      vaultData = { passwords: new Array(), files: new Array() };
-      await syncToDrive();
-    }
-    document.getElementById("authScreen").classList.add("hidden");
-    document.getElementById("vaultScreen").classList.remove("hidden");
-    errEl.innerText = ""; renderAll();
-  } catch (e) { errEl.innerText = "Ошибка: неверный пароль или сбой (" + e.message + ")"; }
+  const pin = document.getElementById("newPin").value.trim();
+  const err = document.getElementById("authError"); err.innerText = "";
+  if (pass.length < 6) { err.innerText = "Мастер-пароль должен быть от 6 символов"; return; }
+  if (pin && !/^\d{4}$/.test(pin)) { err.innerText = "PIN-код должен состоять ровно из 4 цифр"; return; }
+  rawMasterPass = pass;
+  await openLocalDatabase(pass, pin || null);
 }
 
-async function syncToDrive() {
-  const st = document.getElementById("syncStatus"); st.innerText = "⏳ Сохранение в облако...";
+async function openLocalDatabase(pass, newPin) {
   try {
-    const encryptedBytes = await encryptBuffer(new TextEncoder().encode(JSON.stringify(vaultData)), masterKey);
-    const envelope = JSON.stringify({ salt: bufToBase64(vaultSalt), payload: bufToBase64(encryptedBytes) });
-    const res = await uploadDriveFile(VAULT_FILENAME, new Blob(new Array(envelope), { type: "application/json" }), vaultFileId);
-    if (res.id) vaultFileId = res.id;
-    st.innerText = "✅ Синхронизировано (" + new Date().toLocaleTimeString() + ")";
-  } catch (e) { st.innerText = "❌ Ошибка: " + e.message; throw e; }
+    const saved = await dbGet("local_vault");
+    if (saved) {
+      vaultSalt = saved.salt; masterKey = await deriveKey(pass, vaultSalt);
+      vaultData = JSON.parse(new TextDecoder().decode(await decBuf(saved.payload, masterKey)));
+    } else {
+      vaultSalt = crypto.getRandomValues(new Uint8Array(16)); masterKey = await deriveKey(pass, vaultSalt);
+      vaultData = { items: new Array(), files: new Array(), updatedAt: Date.now() };
+      await saveToLocal();
+    }
+    if (newPin) {
+      const pSalt = crypto.getRandomValues(new Uint8Array(16));
+      const pKey = await deriveKey(newPin, pSalt, 50000);
+      await dbSet("pin_lock", { salt: pSalt, encPass: await encBuf(new TextEncoder().encode(pass), pKey) });
+      await dbSet("pin_fails", 0);
+    }
+    document.getElementById("masterScreen").classList.add("hidden");
+    document.getElementById("pinScreen").classList.add("hidden");
+    document.getElementById("vaultScreen").classList.remove("hidden");
+    renderItems();
+  } catch (e) { document.getElementById("authError").innerText = "Неверный мастер-пароль!"; }
 }
-function lockVault() {
-  masterKey = null; vaultData = { passwords: new Array(), files: new Array() };
-  document.getElementById("masterPass").value = "";
+
+async function saveToLocal() {
+  vaultData.updatedAt = Date.now();
+  const payload = await encBuf(new TextEncoder().encode(JSON.stringify(vaultData)), masterKey);
+  await dbSet("local_vault", { salt: vaultSalt, payload: payload });
+  setStatus("✅ Сохранено локально (" + new Date().toLocaleTimeString() + ")");
+}
+
+function lockApp() {
+  masterKey = null; rawMasterPass = null; revealedIds = {};
+  document.getElementById("masterPass").value = ""; document.getElementById("pinInput").value = "";
   document.getElementById("vaultScreen").classList.add("hidden");
-  document.getElementById("authScreen").classList.remove("hidden");
+  dbGet("pin_lock").then(p => document.getElementById(p ? "pinScreen" : "masterScreen").classList.remove("hidden"));
+}
+function setStatus(txt) { document.getElementById("statusBadge").innerText = txt; }
+function toggleAddForm() {
+  const f = document.getElementById("addFormCard");
+  f.classList.toggle("hidden");
+  document.getElementById("showAddBtn").classList.toggle("hidden", !f.classList.contains("hidden"));
+}
+
+function updateFormFields() {
+  const t = document.getElementById("tplType").value;
+  const box = document.getElementById("dynamicFields");
+  if (t === "pass") {
+    box.innerHTML = '<input id="f1" placeholder="Логин / Email / Телефон" />' +
+      '<div class="row"><input id="f2" placeholder="Пароль" style="margin:0;" />' +
+      '<button type="button" class="sec mini-btn" style="padding:12px;" onclick="genPass()">🎲</button></div>';
+  } else if (t === "card") {
+    box.innerHTML = '<input id="f1" inputmode="numeric" placeholder="Номер карты (16 цифр)" />' +
+      '<div class="row"><input id="f2" placeholder="Срок (ММ/ГГ)" /><input id="f3" inputmode="numeric" placeholder="CVV / CVC" /></div>' +
+      '<input id="f4" inputmode="numeric" placeholder="ПИН-код карты" />';
+  } else if (t === "doc") {
+    box.innerHTML = '<input id="f1" placeholder="Серия и номер документа" />' +
+      '<input id="f2" placeholder="Кем и когда выдан / Код подразделения" />' +
+      '<input id="f3" placeholder="Дополнительные данные (СНИЛС, ИНН)" />';
+  } else if (t === "note") {
+    box.innerHTML = '<textarea id="f1" rows="4" placeholder="Seed-фраза, приватный ключ или секретная заметка..."></textarea>';
+  } else if (t === "file") {
+    box.innerHTML = '<input type="file" id="fileInput" />';
+  }
 }
 
 function genPass() {
-  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%^&*_-";
-  const arr = crypto.getRandomValues(new Uint32Array(16));
-  let res = ""; for (let i = 0; i < 16; i++) res += chars.charAt(arr.at(i) % chars.length);
-  document.getElementById("pSecret").value = res;
+  const c = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%^&*_-";
+  const a = crypto.getRandomValues(new Uint32Array(16));
+  let s = ""; for (let i = 0; i < 16; i++) s += c.charAt(a.at(i) % c.length);
+  document.getElementById("f2").value = s;
 }
 
-async function addPassword() {
-  const title = document.getElementById("pTitle").value.trim(), login = document.getElementById("pLogin").value.trim(), secret = document.getElementById("pSecret").value.trim();
-  if (!title || !secret) return alert("Заполните название и пароль");
-  vaultData.passwords.unshift({ id: Date.now(), title: title, login: login, secret: secret });
-  document.getElementById("pTitle").value = ""; document.getElementById("pLogin").value = ""; document.getElementById("pSecret").value = "";
-  renderAll(); await syncToDrive();
+async function saveEntry() {
+  const type = document.getElementById("tplType").value;
+  const title = document.getElementById("fTitle").value.trim();
+  if (!title) return alert("Введите название");
+
+  if (type === "file") {
+    const inp = document.getElementById("fileInput");
+    if (!inp.files.length) return alert("Выберите файл");
+    const file = inp.files.item(0);
+    const key = "file_" + Date.now();
+    const enc = await encBuf(await file.arrayBuffer(), masterKey);
+    await dbSet(key, enc);
+    vaultData.files.unshift({ id: Date.now(), storageKey: key, driveId: null, title: title, name: file.name, size: (file.size / 1024).toFixed(1) + " КБ", mime: file.type || "application/octet-stream" });
+  } else {
+    const fields = new Array();
+    const g = id => document.getElementById(id) ? document.getElementById(id).value.trim() : "";
+    if (type === "pass") {
+      if (g("f1")) fields.push({ k: "Логин", v: g("f1"), secret: false });
+      if (g("f2")) fields.push({ k: "Пароль", v: g("f2"), secret: true });
+    } else if (type === "card") {
+      if (g("f1")) fields.push({ k: "Номер", v: g("f1"), secret: false });
+      if (g("f2")) fields.push({ k: "Срок", v: g("f2"), secret: false });
+      if (g("f3")) fields.push({ k: "CVV", v: g("f3"), secret: true });
+      if (g("f4")) fields.push({ k: "ПИН", v: g("f4"), secret: true });
+    } else if (type === "doc") {
+      if (g("f1")) fields.push({ k: "Номер", v: g("f1"), secret: false });
+      if (g("f2")) fields.push({ k: "Выдан", v: g("f2"), secret: false });
+      if (g("f3")) fields.push({ k: "Доп. данные", v: g("f3"), secret: true });
+    } else if (type === "note") {
+      if (g("f1")) fields.push({ k: "Текст", v: g("f1"), secret: true });
+    }
+    vaultData.items.unshift({ id: Date.now(), type: type, title: title, fields: fields });
+  }
+  document.getElementById("fTitle").value = "";
+  updateFormFields(); toggleAddForm();
+  await saveToLocal(); renderItems();
 }
 
-async function deletePassword(id) {
+async function deleteItem(id) {
   if (!confirm("Удалить запись?")) return;
-  vaultData.passwords = vaultData.passwords.filter(p => p.id !== id);
-  renderAll(); await syncToDrive();
+  vaultData.items = vaultData.items.filter(x => x.id !== id);
+  await saveToLocal(); renderItems();
 }
 
-function copyPassField(idx, field) {
-  const item = vaultData.passwords.at(idx);
-  if (item) { navigator.clipboard.writeText(field === "login" ? item.login : item.secret); alert("Скопировано"); }
-}
-
-async function uploadEncryptedFile() {
-  const input = document.getElementById("fileInput");
-  if (!input.files.length) return alert("Выберите файл");
-  const file = input.files.item(0);
-  const st = document.getElementById("syncStatus"); st.innerText = "⏳ Шифрование и загрузка...";
-  try {
-    const encryptedBytes = await encryptBuffer(await file.arrayBuffer(), masterKey);
-    const uploaded = await uploadDriveFile("enc_" + Date.now() + ".bin", new Blob(new Array(encryptedBytes)));
-    vaultData.files.unshift({ id: Date.now(), driveId: uploaded.id, name: file.name, size: (file.size / 1024).toFixed(1) + " КБ", type: file.type || "application/octet-stream" });
-    input.value = ""; renderAll(); await syncToDrive();
-  } catch (e) { st.innerText = "❌ Ошибка загрузки: " + e.message; }
-}
-
-async function downloadDecryptedFile(idx) {
-  const fileMeta = vaultData.files.at(idx);
-  const st = document.getElementById("syncStatus"); st.innerText = "⏳ Скачивание и расшифровка...";
-  try {
-    const decBuf = await decryptBuffer(new Uint8Array(await downloadDriveFile(fileMeta.driveId)), masterKey);
-    const url = URL.createObjectURL(new Blob(new Array(decBuf), { type: fileMeta.type }));
-    const a = document.createElement("a"); a.href = url; a.download = fileMeta.name; a.click(); URL.revokeObjectURL(url);
-    st.innerText = "✅ Файл расшифрован";
-  } catch (e) { st.innerText = "❌ Ошибка расшифровки: " + e.message; }
-}
-
-async function deleteFile(id, driveId) {
+async function deleteFile(id) {
   if (!confirm("Удалить файл?")) return;
-  try { await fetch(DRIVE_API + "/" + driveId, { method: "DELETE", headers: { Authorization: "Bearer " + accessToken } }); } catch (e) {}
-  vaultData.files = vaultData.files.filter(f => f.id !== id);
-  renderAll(); await syncToDrive();
+  const f = vaultData.files.find(x => x.id === id);
+  if (f) await dbDel(f.storageKey);
+  vaultData.files = vaultData.files.filter(x => x.id !== id);
+  await saveToLocal(); renderItems();
 }
 
-function switchTab(tab) {
-  document.getElementById("passTab").classList.toggle("hidden", tab !== "pass");
-  document.getElementById("filesTab").classList.toggle("hidden", tab !== "files");
-  document.getElementById("tabPassBtn").className = tab === "pass" ? "" : "sec";
-  document.getElementById("tabFilesBtn").className = tab === "files" ? "" : "sec";
+async function openFile(id) {
+  const f = vaultData.files.find(x => x.id === id);
+  if (!f) return;
+  let enc = await dbGet(f.storageKey);
+  if (!enc && f.driveId) {
+    if (!accessToken) return alert("Нажмите «☁️ Синхр.», чтобы скачать файл из Google Диска");
+    const r = await fetch(DRIVE_API + "/" + f.driveId + "?alt=media", { headers: { Authorization: "Bearer " + accessToken } });
+    enc = new Uint8Array(await r.arrayBuffer());
+    await dbSet(f.storageKey, enc);
+  }
+  const dec = await decBuf(enc, masterKey);
+  const url = URL.createObjectURL(new Blob(new Array(dec), { type: f.mime }));
+  const a = document.createElement("a"); a.href = url; a.download = f.name; a.click(); URL.revokeObjectURL(url);
 }
 
+function setFilter(f, btn) {
+  currentFilter = f;
+  document.querySelectorAll(".chip").forEach(c => c.classList.remove("active"));
+  btn.classList.add("active"); renderItems();
+}
+function toggleReveal(key) { revealedIds[key] = !revealedIds[key]; renderItems(); }
+function copyVal(txt) { navigator.clipboard.writeText(txt); setStatus("📋 Скопировано в буфер"); }
 function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
 
-function renderAll() {
-  const pList = document.getElementById("passList");
-  pList.innerHTML = vaultData.passwords.length ? vaultData.passwords.map((p, i) =>
-    '<div class="item"><div class="item-head"><span>' + esc(p.title) + '</span><button class="danger" onclick="deletePassword(' + p.id + ')">Удалить</button></div>' +
-    '<div class="muted">Логин: ' + esc(p.login || "-") + '</div><div class="row" style="margin-top:8px;">' +
-    '<button class="sec" style="margin:0;padding:8px;" onclick="copyPassField(' + i + ',\'login\')">Копировать логин</button>' +
-    '<button style="margin:0;padding:8px;" onclick="copyPassField(' + i + ',\'secret\')">Копировать пароль</button></div></div>'
-  ).join("") : '<p class="muted">Пока нет сохранённых паролей.</p>';
+function renderItems() {
+  const q = document.getElementById("searchInput").value.toLowerCase().trim();
+  const box = document.getElementById("itemsContainer");
+  let html = "";
+  const icons = { pass: "🔑", card: "💳", doc: "🪪", note: "📝" };
 
-  const fList = document.getElementById("fileList");
-  fList.innerHTML = vaultData.files.length ? vaultData.files.map((f, i) =>
-    '<div class="item"><div class="item-head"><span>📄 ' + esc(f.name) + '</span><button class="danger" onclick="deleteFile(' + f.id + ',\'' + f.driveId + '\')">Удалить</button></div>' +
-    '<div class="muted">Размер: ' + esc(f.size) + '</div><button style="margin-top:8px;padding:8px;" onclick="downloadDecryptedFile(' + i + ')">Скачать и расшифровать</button></div>'
-  ).join("") : '<p class="muted">Пока нет загруженных файлов.</p>';
+  if (currentFilter !== "files") {
+    vaultData.items.filter(it => (currentFilter === "all" || it.type === currentFilter) &&
+      (!q || it.title.toLowerCase().includes(q) || it.fields.some(f => f.v.toLowerCase().includes(q)))
+    ).forEach(it => {
+      html += '<div class="item"><div class="item-head"><b>' + (icons[it.type] || "🔐") + ' ' + esc(it.title) + '</b>' +
+        '<button class="danger" onclick="deleteItem(' + it.id + ')">Удалить</button></div>';
+      it.fields.forEach((f, idx) => {
+        const rKey = it.id + "_" + idx;
+        const shown = !f.secret || revealedIds[rKey];
+        const valText = shown ? esc(f.v) : "••••••••";
+        const safeCopy = esc(f.v).replace(/'/g, "\\'");
+        html += '<div class="field-row"><div><span class="muted">' + esc(f.k) + ': </span><span>' + valText + '</span></div><div class="row">' +
+          (f.secret ? '<button class="sec mini-btn" onclick="toggleReveal(\'' + rKey + '\')">' + (shown ? "🙈" : "👁️") + '</button>' : '') +
+          '<button class="mini-btn" onclick="copyVal(\'' + safeCopy + '\')">📋</button></div></div>';
+      });
+      html += '</div>';
+    });
+  }
+
+  if (currentFilter === "all" || currentFilter === "files") {
+    vaultData.files.filter(f => !q || f.title.toLowerCase().includes(q) || f.name.toLowerCase().includes(q)).forEach(f => {
+      html += '<div class="item"><div class="item-head"><b>📁 ' + esc(f.title) + '</b>' +
+        '<button class="danger" onclick="deleteFile(' + f.id + ')">Удалить</button></div>' +
+        '<div class="muted">' + esc(f.name) + ' (' + esc(f.size) + ')</div>' +
+        '<button style="margin-top:8px; padding:8px;" onclick="openFile(' + f.id + ')">Расшифровать и открыть</button></div>';
+    });
+  }
+  box.innerHTML = html || '<p class="muted" style="text-align:center;">Записей пока нет.</p>';
+}
+
+// Синхронизация с Google Диском
+function syncWithGoogle() {
+  if (!tokenClient) return setStatus("⏳ Загрузка Google...");
+  if (accessToken) runCloudSync();
+  else tokenClient.requestAccessToken({ prompt: "consent" });
+}
+
+async function runCloudSync() {
+  setStatus("⏳ Синхронизация с Google Диском...");
+  try {
+    const q = encodeURIComponent("name='" + VAULT_FILENAME + "' and 'appDataFolder' in parents and trashed=false");
+    const listRes = await fetch(DRIVE_API + "?spaces=appDataFolder&q=" + q + "&fields=files(id,name)", { headers: { Authorization: "Bearer " + accessToken } });
+    const listData = await listRes.json();
+    vaultFileId = listData.files && listData.files.length ? listData.files.at(0).id : null;
+
+    if (vaultFileId) {
+      const dl = await fetch(DRIVE_API + "/" + vaultFileId + "?alt=media", { headers: { Authorization: "Bearer " + accessToken } });
+      const env = JSON.parse(new TextDecoder().decode(await dl.arrayBuffer()));
+      if (env.updatedAt > vaultData.updatedAt) {
+        const cKey = await deriveKey(rawMasterPass, fromB64(env.salt));
+        vaultData = JSON.parse(new TextDecoder().decode(await decBuf(fromB64(env.payload), cKey)));
+        vaultSalt = fromB64(env.salt); masterKey = cKey;
+        await saveToLocal(); renderItems();
+        setStatus("✅ Загружено из Google Диска");
+        return;
+      }
+    }
+
+    for (let f of vaultData.files) {
+      if (!f.driveId) {
+        const locBytes = await dbGet(f.storageKey);
+        if (locBytes) {
+          const up = await uploadCloudBlob("sic_file_" + f.id + ".bin", new Blob(new Array(locBytes)), null);
+          f.driveId = up.id;
+        }
+      }
+    }
+    await saveToLocal();
+    const encPayload = await encBuf(new TextEncoder().encode(JSON.stringify(vaultData)), masterKey);
+    const bodyStr = JSON.stringify({ updatedAt: vaultData.updatedAt, salt: toB64(vaultSalt), payload: toB64(encPayload) });
+    const res = await uploadCloudBlob(VAULT_FILENAME, new Blob(new Array(bodyStr), { type: "application/json" }), vaultFileId);
+    if (res.id) vaultFileId = res.id;
+    setStatus("✅ Синхронизировано с облаком (" + new Date().toLocaleTimeString() + ")");
+  } catch (e) {
+    setStatus("❌ Ошибка облака: " + e.message);
+  }
+}
+
+async function uploadCloudBlob(name, blob, existingId) {
+  const meta = { name: name };
+  if (!existingId) meta.parents = new Array("appDataFolder");
+  const form = new FormData();
+  form.append("metadata", new Blob(new Array(JSON.stringify(meta)), { type: "application/json" }));
+  form.append("file", blob);
+  const url = existingId ? UPLOAD_API + "/" + existingId + "?uploadType=multipart" : UPLOAD_API + "?uploadType=multipart";
+  const r = await fetch(url, { method: existingId ? "PATCH" : "POST", headers: { Authorization: "Bearer " + accessToken }, body: form });
+  return r.json();
 }
 </script>
 </body>
